@@ -143,10 +143,24 @@ export async function getCustomers() {
 }
 
 // ===== Shared category / unit helpers (used by Products page + Suppliers page) =====
-const PHONE_CATS = ["موبايلات", "تابلت", "كفرات", "شواحن", "سماعات", "حماية شاشة", "باور بانك", "أخرى"];
+const PHONE_CATS = ["موبايلات", "تابلت", "جرابات", "اسكرين", "شواحن", "بطاريات", "سماعات", "باور بانك", "حوامل", "أخرى"];
 export async function getCategories() {
   const c = await getCachedTable<string>("categories");
   if (c.length === 0 && !localStorage.getItem("pos.seedCats")) { localStorage.setItem("pos.seedCats", "1"); await cacheTable("categories", PHONE_CATS); return PHONE_CATS; }
+  // migration: bring older installs up to the accessory list (keeps anything the owner added)
+  if (c.length && !localStorage.getItem("pos.seedCats2")) {
+    localStorage.setItem("pos.seedCats2", "1");
+    const renamed = c.map(x => (x === "حماية شاشة" ? "اسكرين" : x === "كفرات" ? "جرابات" : x));
+    const merged = [...renamed];
+    for (const d of PHONE_CATS) if (!merged.includes(d)) merged.push(d);
+    await cacheTable("categories", merged);
+    const products = await getCachedTable<any>("products");
+    await cacheTable("products", products.map((p: any) => {
+      const cat = p.category === "حماية شاشة" ? "اسكرين" : p.category === "كفرات" ? "جرابات" : p.category;
+      return cat === p.category ? p : { ...p, category: cat };
+    }));
+    return merged;
+  }
   return c;
 }
 export async function addCategory(cat: string) {

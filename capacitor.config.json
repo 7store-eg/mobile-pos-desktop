@@ -1,0 +1,11 @@
+{
+  "appId": "com.homepro.mobile.pos",
+  "appName": "كاشير الموبايل",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

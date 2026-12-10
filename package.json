@@ -103,6 +103,7 @@
     "@csstools/postcss-oklab-function": "^5.0.17",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/router-plugin": "^1.167.28",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

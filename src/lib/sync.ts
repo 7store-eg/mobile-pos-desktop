@@ -354,7 +354,9 @@ export async function syncOnce(force = false) {
     const cursor = (await get(K_CURSOR)) || "1970-01-01T00:00:00Z";
     const since = new Date(new Date(cursor).getTime() - 2000).toISOString();
     const res = await rpc("pos_pull", { p_shop: dev.shopId, p_device: dev.id, p_token: dev.token, p_since: since, p_limit: 500 });
+    const hadRemote = !!((res?.products?.length) || (res?.invoices?.length) || (res?.returns?.length) || (res?.moves?.length) || res?.settings);
     await applyRemote(res, dev);
+    if (hadRemote) { try { window.dispatchEvent(new CustomEvent("pos:synced")); } catch {} }
     await pushRepairs(dev);
     await pullRepairs(dev);
     await pushDeals(dev);

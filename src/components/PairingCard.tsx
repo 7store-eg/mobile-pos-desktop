@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Link2, Loader2, RefreshCw, Smartphone, Monitor, Unlink } from "lucide-react";
 import QRCode from "qrcode";
-import { getDevice, startPairing, joinWithCode, syncOnce, unpair, pendingCount, type Device } from "@/lib/sync";
+import { getDevice, startPairing, joinWithCode, syncOnce, unpair, pendingCount, syncState, onSyncChange, type Device } from "@/lib/sync";
 import { isNative } from "@/lib/native";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 
@@ -21,6 +21,8 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
   const [joinCode, setJoinCode] = useState("");
   const [pending, setPending] = useState(0);
   const [msg, setMsg] = useState("");
+  const [st, setSt] = useState<any>(() => syncState());
+  const [codeUntil, setCodeUntil] = useState<number>(0);
   const phone = isNative();
 
   const refresh = async () => {
@@ -28,7 +30,7 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
     setDev(d);
     setPending(await pendingCount().catch(() => 0));
   };
-  useEffect(() => { refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t); }, []);
+  useEffect(() => { refresh(); const t = setInterval(() => { refresh(); setSt(syncState()); }, 3000); const off = onSyncChange(() => setSt(syncState())); return () => { clearInterval(t); off(); }; }, []);
 
   const createShop = async () => {
     setBusy(true); setMsg("");
@@ -37,8 +39,8 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
       const r = await startPairing(storeName || "محل", kind, prefix);
       localStorage.setItem("pos.device.prefix", prefix);
       setPairCode(r.code);
-      const url = await QRCode.toDataURL(r.code, { margin: 1, width: 260 });
-      setQr(url);
+      setCodeUntil(Date.now() + (r.expiresIn || 900) * 1000);
+      try { const url = await QRCode.toDataURL(r.code, { margin: 1, width: 260 }); setQr(url); } catch {}
       await refresh();
       toast.success("اتعمل كود الربط");
     } catch (e: any) {
@@ -75,6 +77,19 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
     <Card className="p-6 space-y-3">
       <h2 className="font-semibold flex items-center gap-2"><Link2 className="h-4 w-4" /> ربط الكمبيوتر بالموبايل</h2>
 
+      {pairCode && (
+        <div className="rounded-lg border-2 border-primary/40 bg-primary/5 p-3 text-center space-y-1">
+          <div className="text-xs text-muted-foreground">الكود اللي تكتبه على التليفون</div>
+          {qr && <img src={qr} alt="QR" className="mx-auto rounded-lg bg-white p-1" width={200} height={200} />}
+          <div className="text-3xl font-bold tracking-[0.3em]">{pairCode}</div>
+          <div className="text-xs text-muted-foreground">
+            {codeUntil > Date.now() ? `صالح لحد ${new Date(codeUntil).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}` : "الكود انتهى، اعمل كود جديد"}
+          </div>
+          <div className="text-[11px] text-muted-foreground">افتح الإعدادات على التليفون، اكتب الكود، واضغط ربط. الكود بيفضل ظاهر هنا لحد ما تقفله.</div>
+          <Button size="sm" variant="ghost" onClick={() => { setPairCode(""); setQr(""); }}>إخفاء الكود</Button>
+        </div>
+      )}
+
       {!dev ? (
         <>
           <p className="text-xs text-muted-foreground">
@@ -96,13 +111,6 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
               <Button onClick={createShop} disabled={busy} className="w-full">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Monitor className="h-4 w-4 ml-1" />} اعمل كود ربط للكمبيوتر
               </Button>
-              {qr && (
-                <div className="text-center space-y-1">
-                  <img src={qr} alt="QR" className="mx-auto rounded-lg border" width={220} height={220} />
-                  <div className="text-2xl font-bold tracking-[0.3em]">{pairCode}</div>
-                  <p className="text-xs text-muted-foreground">افتح الإعدادات على الموبايل واضغط زر المسح، أو اكتب الكود. صالح 15 دقيقة.</p>
-                </div>
-              )}
               <div className="border-t pt-3 space-y-2">
                 <Label className="text-xs">أو اربط الكمبيوتر ده بجهاز موجود بالفعل</Label>
                 <div className="flex gap-2">
@@ -117,8 +125,21 @@ export function PairingCard({ storeName, kind }: { storeName: string; kind: stri
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">الحالة</span>
-            <Badge variant={pending ? "secondary" : "outline"}>{pending ? `فيه ${pending} تغيير مستني` : "متزامن"}</Badge>
+            {st.lastError ? (
+              <Badge variant="destructive">{/unauthorized|401|jwt|token/i.test(String(st.lastError)) ? "الجهاز اتفصل من التليفون" : "المزامنة واقفة"}</Badge>
+            ) : st.lastOk ? (
+              <Badge variant="outline" className="border-emerald-500/40 text-emerald-600">آخر مزامنة ناجحة {new Date(st.lastOk).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</Badge>
+            ) : (
+              <Badge variant="secondary">لسه ما زامنش</Badge>
+            )}
           </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">مستني يطلع</span>
+            <span className="text-xs">{pending ? `${pending} تغيير لسه ما اتبعتش` : "مفيش حاجة مستنية"}</span>
+          </div>
+          {st.lastError && (
+            <p className="text-xs text-destructive">سبب التوقف: {String(st.lastError).slice(0, 120)}</p>
+          )}
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">كود الفواتير</span>
             <Badge>{dev.prefix}</Badge>

@@ -39,5 +39,36 @@ jobs:
           name: windows-installer
           path: |
             dist-electron/*.exe
-            dist-electron/*.blockmap
-          if-no-files-found: error
+
+  tauri:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+        env:
+          VITE_PC: '1'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build single-file exe (WebView2 shell)
+        run: npx tauri build --no-bundle
+
+      - name: Show output
+        run: dir src-tauri\target\release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-exe
+          path: |
+            src-tauri/target/release/homepro-mobile.exe

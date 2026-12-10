@@ -277,7 +277,7 @@ function Cashier() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 lg:h-[calc(100vh-3.5rem)] bg-gradient-to-br from-background via-background to-secondary/30">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 lg:min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-background via-background to-secondary/30">
       {/* PRODUCTS PANEL */}
       <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0">
         <div className="flex gap-2">

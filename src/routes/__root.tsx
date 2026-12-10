@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, Link, createRootRouteWithContext, useRouter, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { EmployeeGate } from "@/components/EmployeeGate";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Toaster } from "@/components/ui/sonner";
@@ -76,14 +77,19 @@ function AuthGate() {
       <div className="min-h-screen flex w-full bg-background">
         <AppSidebar employee={employee} onSwitchUser={() => setEmployee(null)} />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-14 flex items-center border-b bg-card/80 backdrop-blur px-4 no-print sticky top-0 z-10 gap-2">
-            <SidebarTrigger />
-            <div className="font-semibold mr-2">نظام إدارة المحل</div>
-            <div className="flex-1" />
-            <NotificationBell />
+          {/* Phone build: title only, centered, never clipped. The drawer button lives in MobileTabBar. */}
+          <header className="h-14 flex items-center border-b bg-card/80 backdrop-blur px-3 no-print sticky top-0 z-10 gap-2 overflow-hidden">
+            <div className="shrink-0 w-9" data-slot="spacer" />
+            <h1 className="min-w-0 flex-1 truncate text-center font-semibold leading-tight text-[13px] min-[360px]:text-sm sm:text-base">
+              نظام إدارة المحل
+            </h1>
+            <div className="flex items-center shrink-0 w-9 justify-center" data-slot="bell">
+              <NotificationBell />
+            </div>
           </header>
-          <main className="flex-1 overflow-auto"><Outlet /></main>
+          <main className="flex-1 overflow-auto pb-16 md:pb-0"><Outlet /></main>
         </div>
+        <MobileTabBar />
       </div>
     </SidebarProvider>
   );

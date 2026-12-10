@@ -6,6 +6,8 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { EmployeeGate } from "@/components/EmployeeGate";
 import { NotificationBell } from "@/components/NotificationBell";
+import { SyncStatus } from "@/components/SyncStatus";
+import { useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppLock } from "@/hooks/useAppLock";
 import { getCurrentEmployee, canAccess, firstAllowedPath } from "@/lib/permissions";
@@ -41,6 +43,12 @@ function AuthGate() {
   const nav = useNavigate();
   const isLogin = path === "/login";
   const [employee, setEmployee] = useState(() => getCurrentEmployee());
+  const [syncTick, setSyncTick] = useState(0);
+  useEffect(() => {
+    const h = () => setSyncTick(t => t + 1);
+    window.addEventListener("pos:synced", h);
+    return () => window.removeEventListener("pos:synced", h);
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -79,7 +87,7 @@ function AuthGate() {
         <div className="flex-1 flex flex-col min-w-0">
           {/* Phone build: title only, centered, never clipped. The drawer button lives in MobileTabBar. */}
           <header className="h-14 flex items-center border-b bg-card/80 backdrop-blur px-3 no-print sticky top-0 z-10 gap-2 overflow-hidden">
-            <div className="shrink-0 w-9" data-slot="spacer" />
+            <div className="shrink-0" data-slot="sync"><SyncStatus /></div>
             <h1 className="min-w-0 flex-1 truncate text-center font-semibold leading-tight text-[13px] min-[360px]:text-sm sm:text-base">
               نظام إدارة المحل
             </h1>
@@ -87,7 +95,7 @@ function AuthGate() {
               <NotificationBell />
             </div>
           </header>
-          <main className="flex-1 overflow-auto pb-16 md:pb-0"><Outlet /></main>
+          <main className="flex-1 overflow-auto pb-16 md:pb-0"><Outlet key={syncTick} /></main>
         </div>
         <MobileTabBar />
       </div>

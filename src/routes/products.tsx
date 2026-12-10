@@ -23,6 +23,7 @@ import {
   getUnits, addUnit, renameUnit, deleteUnitCascade, localId, sumVariantsStock, variantLabel, genBarcode,
 } from "@/lib/offlineDb";
 import { downloadCsv, parseCsv } from "@/lib/csvExport";
+import { schemaFor, isDeviceCategory } from "@/lib/accessoryFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { code128Svg } from "@/lib/code128";
 
@@ -36,6 +37,8 @@ const empty = {
   brand: "", model: "", storage_ram: "", color: "", condition: "new",
   serial_code: "", warranty_months: 0,
   battery_health: "", network: "", region: "", has_box: false, has_charger: false, device_notes: "",
+  // مستلزمات: خصائص حسب نوع المستلزم (شاحن، بطارية، جراب...)
+  attrs: {} as Record<string, any>,
 };
 
 function ProductsPage() {
@@ -159,12 +162,15 @@ function ProductsPage() {
 
   const save = useMutation({
     mutationFn: async () => {
-      // الحقول المهمة إجبارية: الاسم، الماركة، الموديل، الحالة، سعر الشراء، سعر البيع، الكمية
+      // الحقول المهمة إجبارية: الاسم، الفئة، سعر الشراء، سعر البيع، الكمية (+ بيانات الجهاز لو المنتج موبايل/تابلت)
       const missing: string[] = [];
       if (!String(form.name || "").trim()) missing.push("اسم المنتج");
-      if (!String(form.brand || "").trim()) missing.push("الماركة");
-      if (!String(form.model || "").trim()) missing.push("الموديل");
-      if (!form.condition) missing.push("الحالة (جديد / مستعمل)");
+      if (!String(form.category || "").trim()) missing.push("الفئة");
+      if (isDeviceCategory(form.category)) {
+        if (!String(form.brand || "").trim()) missing.push("الماركة");
+        if (!String(form.model || "").trim()) missing.push("الموديل");
+        if (!form.condition) missing.push("الحالة (جديد / مستعمل)");
+      }
       if (!(Number(form.cost_price) > 0)) missing.push("سعر الشراء");
       if (!(Number(form.sell_price) > 0)) missing.push("سعر البيع");
       if (!edit && !(Number(form.stock) > 0)) missing.push("الكمية");
@@ -188,6 +194,7 @@ function ProductsPage() {
         network: (form.network || "").trim() || null, region: (form.region || "").trim() || null,
         has_box: !!form.has_box, has_charger: !!form.has_charger,
         device_notes: (form.device_notes || "").trim() || null,
+        attrs: form.attrs || {},
         stock: Number(form.stock),
       };
       const row = await saveProductOffline(payload, edit?.id);
@@ -471,6 +478,7 @@ function ProductsPage() {
             <div><Label>الكمية * {form.unit ? `(${form.unit})` : ""}</Label><Input type="number" step="any" inputMode="decimal" value={form.stock} onChange={e => f("stock", e.target.value)} /></div>
             <div><Label>حد التنبيه</Label><Input type="number" step="any" value={form.min_stock} onChange={e => f("min_stock", e.target.value)} /></div>
 
+            {isDeviceCategory(form.category) && (
             <div className="col-span-2 mt-1 rounded-lg border bg-muted/30 p-3">
               <div className="text-sm font-semibold mb-2">بيانات الجهاز <span className="text-xs font-normal text-muted-foreground">(المعلَّم بـ * إجباري، والباقي اختياري)</span></div>
               <div className="grid grid-cols-2 gap-3">
@@ -520,6 +528,42 @@ function ProductsPage() {
                 <div className="col-span-2"><Label>ملاحظات على الجهاز</Label><Input value={form.device_notes || ""} onChange={e => f("device_notes", e.target.value)} placeholder="خدش بسيط، بطارية متغيرة..." /></div>
               </div>
             </div>
+            )}
+
+            {!isDeviceCategory(form.category) && schemaFor(form.category) && (
+              <div className="col-span-2 mt-1 rounded-lg border bg-muted/30 p-3">
+                <div className="text-sm font-semibold mb-2">
+                  {schemaFor(form.category)!.title}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">(كلها اختيارية)</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {schemaFor(form.category)!.fields.map(fd => (
+                    <div key={fd.key}>
+                      <Label>{fd.label}</Label>
+                      {fd.type === "select" ? (
+                        <Select
+                          value={(form.attrs || {})[fd.key] || ""}
+                          onValueChange={v => setForm((p: any) => ({ ...p, attrs: { ...(p.attrs || {}), [fd.key]: v } }))}
+                        >
+                          <SelectTrigger><SelectValue placeholder="اختياري" /></SelectTrigger>
+                          <SelectContent>
+                            {(fd.options || []).map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Input
+                          type={fd.type === "number" ? "number" : "text"}
+                          inputMode={fd.type === "number" ? "numeric" : undefined}
+                          value={(form.attrs || {})[fd.key] ?? ""}
+                          placeholder={fd.placeholder}
+                          onChange={e => setForm((p: any) => ({ ...p, attrs: { ...(p.attrs || {}), [fd.key]: e.target.value } }))}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
 
             {form.cost_price > 0 && form.sell_price > 0 && (

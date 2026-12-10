@@ -109,7 +109,7 @@ function SettingsPage() {
 
       <PrinterCard />
 
-      <PairingCard storeName={form.store_name || ""} kind="plumbing" />
+      <PairingCard storeName={form.store_name || ""} kind="phone" />
 
       <Card className="p-6 space-y-4">
         <h2 className="font-semibold">بيانات المحل</h2>

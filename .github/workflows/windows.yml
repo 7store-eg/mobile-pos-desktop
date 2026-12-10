@@ -61,8 +61,8 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build single-file exe (WebView2 shell)
-        run: npx tauri build --no-bundle
+      - name: Build single-file exe and NSIS installer (WebView2 shell)
+        run: npx tauri build
 
       - name: Show output
         run: dir src-tauri\target\release
@@ -72,3 +72,4 @@ jobs:
           name: tauri-exe
           path: |
             src-tauri/target/release/homepro-mobile.exe
+            src-tauri/target/release/bundle/nsis/*.exe

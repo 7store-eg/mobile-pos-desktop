@@ -13,21 +13,23 @@ const HEALTH_JS: &str = r#"(function(){try{
   window.dispatchEvent(new Event('focus'));
 }catch(e){ location.reload(); }})();"#;
 
+fn nudge(window: &tauri::Window) {
+    if let Some(wv) = window.app_handle().get_webview_window("main") {
+        let _ = wv.eval(HEALTH_JS);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            if let Some(w) = app.get_window("main") {
+            if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_focus();
             }
             Ok(())
         })
-        .on_window_event(|event| match event.event() {
-            tauri::WindowEvent::Focused(true) => {
-                let _ = event.window().eval(HEALTH_JS);
-            }
-            tauri::WindowEvent::Resized(_) => {
-                let _ = event.window().eval(HEALTH_JS);
-            }
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Focused(true) => nudge(window),
+            tauri::WindowEvent::Resized(_) => nudge(window),
             _ => {}
         })
         .run(tauri::generate_context!())
